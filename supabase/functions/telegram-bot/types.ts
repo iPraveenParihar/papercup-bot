@@ -1,3 +1,5 @@
+import { Context, SessionFlavor } from "https://deno.land/x/grammy/mod.ts";
+
 export interface Product {
   size: string;
   pricePerBundle: number;
@@ -26,8 +28,10 @@ export type ConversationStep =
   | "awaiting_confirm"
   | "awaiting_repeat_confirm";
 
-export interface ConversationState {
+export interface SessionData {
   step: ConversationStep;
   selectedProduct?: Product;
   quantity?: number;
 }
+
+export type BotContext = Context & SessionFlavor<SessionData>;

@@ -1,5 +1,6 @@
-import { Bot } from "https://deno.land/x/grammy/mod.ts";
-import { getConversation } from "./data.ts";
+import { Bot, session } from "https://deno.land/x/grammy/mod.ts";
+import { BotContext, SessionData } from "./types.ts";
+import { createSessionStorage } from "./data.ts";
 import {
   handleStart,
   handleHelp,
@@ -20,7 +21,13 @@ import {
 } from "./handlers.ts";
 
 const token = Deno.env.get("BOT_TOKEN") || "";
-export const bot = new Bot(token);
+export const bot = new Bot<BotContext>(token);
+
+// Persist conversation state in Supabase Postgres
+bot.use(session({
+  initial: (): SessionData => ({ step: "idle" }),
+  storage: createSessionStorage(),
+}));
 
 // Commands
 bot.command("start", handleStart);
@@ -88,9 +95,7 @@ bot.callbackQuery("repeat_no", async (ctx) => {
 
 // Text messages
 bot.on("message:text", async (ctx) => {
-  const conv = getConversation(ctx.from.id);
-
-  if (conv.step === "awaiting_quantity") {
+  if (ctx.session.step === "awaiting_quantity") {
     await handleQuantityInput(ctx, ctx.message.text);
     return;
   }

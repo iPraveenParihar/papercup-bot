@@ -1,5 +1,5 @@
-import { Context } from "https://deno.land/x/grammy/mod.ts";
-import { products, getConversation, resetConversation } from "./data.ts";
+import { products } from "./data.ts";
+import { BotContext } from "./types.ts";
 import {
   mainMenu,
   sizeKeyboard,
@@ -15,19 +15,19 @@ import {
   getGrandTotal,
 } from "./services.ts";
 
-function userId(ctx: Context): number {
+function userId(ctx: BotContext): number {
   return ctx.from!.id;
 }
 
-export async function handleStart(ctx: Context) {
+export async function handleStart(ctx: BotContext) {
   const name = getCustomerName(userId(ctx));
-  resetConversation(userId(ctx));
+  ctx.session = { step: "idle" };
   await ctx.reply(`👋 Welcome ${name}\n\nChoose an option`, {
     reply_markup: mainMenu(),
   });
 }
 
-export async function handleHelp(ctx: Context) {
+export async function handleHelp(ctx: BotContext) {
   await ctx.reply(
     "Available commands:\n\n" +
       "/start - Main menu\n" +
@@ -36,20 +36,19 @@ export async function handleHelp(ctx: Context) {
   );
 }
 
-export async function handleCancel(ctx: Context) {
-  resetConversation(userId(ctx));
+export async function handleCancel(ctx: BotContext) {
+  ctx.session = { step: "idle" };
   await ctx.reply("Cancelled. Returning to main menu.", {
     reply_markup: mainMenu(),
   });
 }
 
-export async function handleOrder(ctx: Context) {
-  const conv = getConversation(userId(ctx));
-  conv.step = "awaiting_size";
+export async function handleOrder(ctx: BotContext) {
+  ctx.session.step = "awaiting_size";
   await ctx.reply("Choose cup size", { reply_markup: sizeKeyboard() });
 }
 
-export async function handleSizeSelection(ctx: Context, size: string) {
+export async function handleSizeSelection(ctx: BotContext, size: string) {
   const product = products.find((p) => p.size === size);
   if (!product) {
     await ctx.reply("Invalid size. Please choose again.", {
@@ -58,24 +57,22 @@ export async function handleSizeSelection(ctx: Context, size: string) {
     return;
   }
 
-  const conv = getConversation(userId(ctx));
-  conv.selectedProduct = product;
-  conv.step = "awaiting_quantity";
+  ctx.session.selectedProduct = product;
+  ctx.session.step = "awaiting_quantity";
   await ctx.reply(`Selected: ${product.size}\n\nEnter number of bundles`);
 }
 
-export async function handleQuantityInput(ctx: Context, text: string) {
+export async function handleQuantityInput(ctx: BotContext, text: string) {
   const quantity = parseInt(text, 10);
   if (isNaN(quantity) || quantity <= 0) {
     await ctx.reply("Please enter a valid number of bundles (e.g. 10)");
     return;
   }
 
-  const conv = getConversation(userId(ctx));
-  conv.quantity = quantity;
-  conv.step = "awaiting_confirm";
+  ctx.session.quantity = quantity;
+  ctx.session.step = "awaiting_confirm";
 
-  const product = conv.selectedProduct!;
+  const product = ctx.session.selectedProduct!;
   const total = product.pricePerBundle * quantity;
 
   await ctx.reply(
@@ -89,10 +86,13 @@ export async function handleQuantityInput(ctx: Context, text: string) {
   );
 }
 
-export async function handleConfirm(ctx: Context) {
-  const conv = getConversation(userId(ctx));
-  const order = createOrder(userId(ctx), conv.selectedProduct!, conv.quantity!);
-  resetConversation(userId(ctx));
+export async function handleConfirm(ctx: BotContext) {
+  const order = createOrder(
+    userId(ctx),
+    ctx.session.selectedProduct!,
+    ctx.session.quantity!
+  );
+  ctx.session = { step: "idle" };
 
   await ctx.reply(
     `✅ Order Confirmed\n\n` +
@@ -103,12 +103,12 @@ export async function handleConfirm(ctx: Context) {
   );
 }
 
-export async function handleConfirmCancel(ctx: Context) {
-  resetConversation(userId(ctx));
+export async function handleConfirmCancel(ctx: BotContext) {
+  ctx.session = { step: "idle" };
   await ctx.reply("Order cancelled.", { reply_markup: mainMenu() });
 }
 
-export async function handleHistory(ctx: Context) {
+export async function handleHistory(ctx: BotContext) {
   const history = getOrderHistory(userId(ctx));
 
   if (history.length === 0) {
@@ -127,7 +127,7 @@ export async function handleHistory(ctx: Context) {
   );
 }
 
-export async function handleTotals(ctx: Context) {
+export async function handleTotals(ctx: BotContext) {
   const totals = getTotalBundles(userId(ctx));
   const grand = getGrandTotal(userId(ctx));
 
@@ -144,7 +144,7 @@ export async function handleTotals(ctx: Context) {
   );
 }
 
-export async function handleRepeat(ctx: Context) {
+export async function handleRepeat(ctx: BotContext) {
   const last = getLastOrder(userId(ctx));
 
   if (!last) {
@@ -152,10 +152,9 @@ export async function handleRepeat(ctx: Context) {
     return;
   }
 
-  const conv = getConversation(userId(ctx));
-  conv.step = "awaiting_repeat_confirm";
-  conv.selectedProduct = last.product;
-  conv.quantity = last.bundles;
+  ctx.session.step = "awaiting_repeat_confirm";
+  ctx.session.selectedProduct = last.product;
+  ctx.session.quantity = last.bundles;
 
   await ctx.reply(
     `🔁 Last Order\n\n` +
@@ -165,10 +164,13 @@ export async function handleRepeat(ctx: Context) {
   );
 }
 
-export async function handleRepeatConfirm(ctx: Context) {
-  const conv = getConversation(userId(ctx));
-  const order = createOrder(userId(ctx), conv.selectedProduct!, conv.quantity!);
-  resetConversation(userId(ctx));
+export async function handleRepeatConfirm(ctx: BotContext) {
+  const order = createOrder(
+    userId(ctx),
+    ctx.session.selectedProduct!,
+    ctx.session.quantity!
+  );
+  ctx.session = { step: "idle" };
 
   await ctx.reply(
     `✅ Order Confirmed\n\n` +
@@ -179,19 +181,19 @@ export async function handleRepeatConfirm(ctx: Context) {
   );
 }
 
-export async function handleRepeatCancel(ctx: Context) {
-  resetConversation(userId(ctx));
+export async function handleRepeatCancel(ctx: BotContext) {
+  ctx.session = { step: "idle" };
   await ctx.reply("Cancelled.", { reply_markup: mainMenu() });
 }
 
-export async function handlePrices(ctx: Context) {
+export async function handlePrices(ctx: BotContext) {
   const lines = products.map((p) => `${p.size}\n₹${p.pricePerBundle}`);
   await ctx.reply(`💰 Price List\n\n${lines.join("\n\n")}`, {
     reply_markup: mainMenu(),
   });
 }
 
-export async function handleContact(ctx: Context) {
+export async function handleContact(ctx: BotContext) {
   await ctx.reply(
     `☎ PP Paper Cups\n\n` +
       `Phone\n+91 9876543210\n\n` +
@@ -201,10 +203,8 @@ export async function handleContact(ctx: Context) {
   );
 }
 
-export async function handleUnexpectedMessage(ctx: Context) {
-  const conv = getConversation(userId(ctx));
-
-  if (conv.step === "awaiting_quantity") {
+export async function handleUnexpectedMessage(ctx: BotContext) {
+  if (ctx.session.step === "awaiting_quantity") {
     await ctx.reply("Please enter a valid number of bundles (e.g. 10)");
     return;
   }

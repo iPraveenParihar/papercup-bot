@@ -1,4 +1,6 @@
-import { Customer, Product, Order, ConversationState } from "./types.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { StorageAdapter } from "https://deno.land/x/grammy/mod.ts";
+import { Customer, Product, Order, SessionData } from "./types.ts";
 
 export const products: Product[] = [
   { size: "80 ml", pricePerBundle: 40 },
@@ -59,15 +61,32 @@ export function nextOrderNumber(): string {
   return `PP${String(orderCounter).padStart(4, "0")}`;
 }
 
-export const conversations = new Map<number, ConversationState>();
+// Session storage backed by Supabase Postgres
+const supabase = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+);
 
-export function getConversation(userId: number): ConversationState {
-  if (!conversations.has(userId)) {
-    conversations.set(userId, { step: "idle" });
-  }
-  return conversations.get(userId)!;
-}
-
-export function resetConversation(userId: number): void {
-  conversations.set(userId, { step: "idle" });
+export function createSessionStorage(): StorageAdapter<SessionData> {
+  return {
+    async read(key: string) {
+      const { data } = await supabase
+        .from("bot_sessions")
+        .select("data")
+        .eq("id", key)
+        .single();
+      return data?.data as SessionData | undefined;
+    },
+    async write(key: string, value: SessionData) {
+      await supabase
+        .from("bot_sessions")
+        .upsert({ id: key, data: value });
+    },
+    async delete(key: string) {
+      await supabase
+        .from("bot_sessions")
+        .delete()
+        .eq("id", key);
+    },
+  };
 }
