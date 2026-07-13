@@ -1,5 +1,5 @@
-import { Order, Product } from "./types";
-import { orders, customers, nextOrderNumber } from "./data";
+import { Order, Product } from "./types.ts";
+import { orders, customers, nextOrderNumber } from "./data.ts";
 
 export function findCustomer(telegramId: number) {
   return customers.find((c) => c.telegramId === telegramId);

@@ -1,4 +1,4 @@
-import { Customer, Product, Order, ConversationState } from "./types";
+import { Customer, Product, Order, ConversationState } from "./types.ts";
 
 export const products: Product[] = [
   { size: "80 ml", pricePerBundle: 40 },

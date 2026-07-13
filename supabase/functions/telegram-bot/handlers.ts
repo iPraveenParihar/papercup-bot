@@ -1,11 +1,11 @@
-import { Context } from "telegraf";
-import { products, getConversation, resetConversation } from "./data";
+import { Context } from "https://deno.land/x/grammy/mod.ts";
+import { products, getConversation, resetConversation } from "./data.ts";
 import {
   mainMenu,
   sizeKeyboard,
   confirmKeyboard,
   repeatKeyboard,
-} from "./keyboards";
+} from "./keyboards.ts";
 import {
   getCustomerName,
   createOrder,
@@ -13,7 +13,7 @@ import {
   getLastOrder,
   getTotalBundles,
   getGrandTotal,
-} from "./services";
+} from "./services.ts";
 
 function userId(ctx: Context): number {
   return ctx.from!.id;
@@ -22,7 +22,9 @@ function userId(ctx: Context): number {
 export async function handleStart(ctx: Context) {
   const name = getCustomerName(userId(ctx));
   resetConversation(userId(ctx));
-  await ctx.reply(`👋 Welcome ${name}\n\nChoose an option`, mainMenu());
+  await ctx.reply(`👋 Welcome ${name}\n\nChoose an option`, {
+    reply_markup: mainMenu(),
+  });
 }
 
 export async function handleHelp(ctx: Context) {
@@ -36,19 +38,23 @@ export async function handleHelp(ctx: Context) {
 
 export async function handleCancel(ctx: Context) {
   resetConversation(userId(ctx));
-  await ctx.reply("Cancelled. Returning to main menu.", mainMenu());
+  await ctx.reply("Cancelled. Returning to main menu.", {
+    reply_markup: mainMenu(),
+  });
 }
 
 export async function handleOrder(ctx: Context) {
   const conv = getConversation(userId(ctx));
   conv.step = "awaiting_size";
-  await ctx.reply("Choose cup size", sizeKeyboard());
+  await ctx.reply("Choose cup size", { reply_markup: sizeKeyboard() });
 }
 
 export async function handleSizeSelection(ctx: Context, size: string) {
   const product = products.find((p) => p.size === size);
   if (!product) {
-    await ctx.reply("Invalid size. Please choose again.", sizeKeyboard());
+    await ctx.reply("Invalid size. Please choose again.", {
+      reply_markup: sizeKeyboard(),
+    });
     return;
   }
 
@@ -79,7 +85,7 @@ export async function handleQuantityInput(ctx: Context, text: string) {
       `Price\n₹${product.pricePerBundle}\n\n` +
       `Total\n₹${total}\n\n` +
       `Confirm?`,
-    confirmKeyboard()
+    { reply_markup: confirmKeyboard() }
   );
 }
 
@@ -99,14 +105,14 @@ export async function handleConfirm(ctx: Context) {
 
 export async function handleConfirmCancel(ctx: Context) {
   resetConversation(userId(ctx));
-  await ctx.reply("Order cancelled.", mainMenu());
+  await ctx.reply("Order cancelled.", { reply_markup: mainMenu() });
 }
 
 export async function handleHistory(ctx: Context) {
   const history = getOrderHistory(userId(ctx));
 
   if (history.length === 0) {
-    await ctx.reply("No orders found.", mainMenu());
+    await ctx.reply("No orders found.", { reply_markup: mainMenu() });
     return;
   }
 
@@ -115,7 +121,10 @@ export async function handleHistory(ctx: Context) {
       `${o.orderNumber}\n${o.product.size}\n${o.bundles} Bundles\n₹${o.total}\n${o.status}`
   );
 
-  await ctx.reply(`📦 Order History\n\n${lines.join("\n\n────────────────\n\n")}`, mainMenu());
+  await ctx.reply(
+    `📦 Order History\n\n${lines.join("\n\n────────────────\n\n")}`,
+    { reply_markup: mainMenu() }
+  );
 }
 
 export async function handleTotals(ctx: Context) {
@@ -123,7 +132,7 @@ export async function handleTotals(ctx: Context) {
   const grand = getGrandTotal(userId(ctx));
 
   if (totals.length === 0) {
-    await ctx.reply("No orders found.", mainMenu());
+    await ctx.reply("No orders found.", { reply_markup: mainMenu() });
     return;
   }
 
@@ -131,7 +140,7 @@ export async function handleTotals(ctx: Context) {
 
   await ctx.reply(
     `📊 Total Bundles\n\n${lines.join("\n\n")}\n\n────────────────\n\nGrand Total\n${grand} Bundles`,
-    mainMenu()
+    { reply_markup: mainMenu() }
   );
 }
 
@@ -139,7 +148,7 @@ export async function handleRepeat(ctx: Context) {
   const last = getLastOrder(userId(ctx));
 
   if (!last) {
-    await ctx.reply("No previous orders found.", mainMenu());
+    await ctx.reply("No previous orders found.", { reply_markup: mainMenu() });
     return;
   }
 
@@ -152,7 +161,7 @@ export async function handleRepeat(ctx: Context) {
     `🔁 Last Order\n\n` +
       `${last.product.size}\n${last.bundles} Bundles\n₹${last.total}\n\n` +
       `Repeat this order?`,
-    repeatKeyboard()
+    { reply_markup: repeatKeyboard() }
   );
 }
 
@@ -172,12 +181,14 @@ export async function handleRepeatConfirm(ctx: Context) {
 
 export async function handleRepeatCancel(ctx: Context) {
   resetConversation(userId(ctx));
-  await ctx.reply("Cancelled.", mainMenu());
+  await ctx.reply("Cancelled.", { reply_markup: mainMenu() });
 }
 
 export async function handlePrices(ctx: Context) {
   const lines = products.map((p) => `${p.size}\n₹${p.pricePerBundle}`);
-  await ctx.reply(`💰 Price List\n\n${lines.join("\n\n")}`, mainMenu());
+  await ctx.reply(`💰 Price List\n\n${lines.join("\n\n")}`, {
+    reply_markup: mainMenu(),
+  });
 }
 
 export async function handleContact(ctx: Context) {
@@ -186,7 +197,7 @@ export async function handleContact(ctx: Context) {
       `Phone\n+91 9876543210\n\n` +
       `WhatsApp\n+91 9876543210\n\n` +
       `Working Hours\n9 AM - 6 PM`,
-    mainMenu()
+    { reply_markup: mainMenu() }
   );
 }
 
@@ -198,5 +209,7 @@ export async function handleUnexpectedMessage(ctx: Context) {
     return;
   }
 
-  await ctx.reply("I didn't understand that. Please use the menu.", mainMenu());
+  await ctx.reply("I didn't understand that. Please use the menu.", {
+    reply_markup: mainMenu(),
+  });
 }
